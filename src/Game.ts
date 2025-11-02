@@ -1,103 +1,113 @@
-export class Game {
-    private _lastSymbol: string = ' ';
-    private _board: Board = new Board();
-
-    public Play(symbol: string, x: number, y: number) : void {
-        //if first move
-        if (this._lastSymbol == ' ') {
-            //if player is X
-            if (symbol == 'O') {
-                throw new Error("Invalid first player");
-            }
-        }
-        //if not first move but player repeated
-        else if (symbol == this._lastSymbol) {
-            throw new Error("Invalid next player");
-        }
-        //if not first move but play on an already played tile
-        else if (this._board.TileAt(x, y).Symbol != ' ') {
-            throw new Error("Invalid position");
-        }
-
-        // update game state
-        this._lastSymbol = symbol;
-        this._board.AddTileAt(symbol, x, y);
-    }
-
-    public Winner() : string {
-        //if the positions in first row are taken
-        if (this._board.TileAt(0, 0)!.Symbol != ' ' &&
-                this._board.TileAt(0, 1)!.Symbol != ' ' &&
-                this._board.TileAt(0, 2)!.Symbol != ' ') {
-            //if first row is full with same symbol
-            if (this._board.TileAt(0, 0)!.Symbol ==
-                    this._board.TileAt(0, 1)!.Symbol &&
-                    this._board.TileAt(0, 2)!.Symbol == this._board.TileAt(0, 1)!.Symbol) {
-                return this._board.TileAt(0, 0)!.Symbol;
-            }
-        }
-
-        //if the positions in first row are taken
-        if (this._board.TileAt(1, 0)!.Symbol != ' ' &&
-                this._board.TileAt(1, 1)!.Symbol != ' ' &&
-                this._board.TileAt(1, 2)!.Symbol != ' ') {
-            //if middle row is full with same symbol
-            if (this._board.TileAt(1, 0)!.Symbol ==
-                    this._board.TileAt(1, 1)!.Symbol &&
-                    this._board.TileAt(1, 2)!.Symbol ==
-                            this._board.TileAt(1, 1)!.Symbol) {
-                return this._board.TileAt(1, 0)!.Symbol;
-            }
-        }
-
-        //if the positions in first row are taken
-        if (this._board.TileAt(2, 0)!.Symbol != ' ' &&
-                this._board.TileAt(2, 1)!.Symbol != ' ' &&
-                this._board.TileAt(2, 2)!.Symbol != ' ') {
-            //if middle row is full with same symbol
-            if (this._board.TileAt(2, 0)!.Symbol ==
-                    this._board.TileAt(2, 1)!.Symbol &&
-                    this._board.TileAt(2, 2)!.Symbol ==
-                            this._board.TileAt(2, 1)!.Symbol) {
-                return this._board.TileAt(2, 0)!.Symbol;
-            }
-        }
-
-        return ' ';
-    }
+enum PlayerSymbol {
+    X = 'X',
+    O = 'O',
+    EMPTY = ' ',
 }
-
-interface Tile
-{
+  
+  const FIRST_PLAYER = PlayerSymbol.X;
+  const EMPTY_TILE = PlayerSymbol.EMPTY;
+  const ERROR_FIRST_PLAYER = 'Invalid first player';
+  const ERROR_REPEAT_PLAYER = 'Invalid next player';
+  const ERROR_POSITION_TAKEN = 'Invalid position';
+  
+  const BOARD_SIZE = 3;
+  
+  interface Tile {
     X: number;
     Y: number;
-    Symbol: string;
-}
-
-class Board
-{
-    private _plays : Tile[] = [];
-
-    constructor()
-    {
-        for (let i = 0; i < 3; i++)
-        {
-            for (let j = 0; j < 3; j++)
-            {
-                const tile : Tile = {X :i, Y:j, Symbol:" "};
-                this._plays.push(tile);
-            }
+    Symbol: PlayerSymbol;
+  }
+  
+  class Board {
+    private _plays: Tile[] = [];
+  
+    constructor() {
+      for (let i = 0; i < BOARD_SIZE; i++) {
+        for (let j = 0; j < BOARD_SIZE; j++) {
+          this._plays.push({ X: i, Y: j, Symbol: PlayerSymbol.EMPTY });
         }
+      }
     }
-
-    public TileAt(x:  number, y: number): Tile {
-        return this._plays.find((t:Tile) => t.X == x && t.Y == y)!
+  
+    public TileAt(x: number, y: number): Tile {
+      return this._plays.find((t: Tile) => t.X === x && t.Y === y)!;
     }
-
-    public AddTileAt(symbol: string, x: number, y: number) : void
-    {
-        const tile : Tile = {X :x, Y:y, Symbol:symbol};
-
-        this._plays.find((t:Tile) => t.X == x && t.Y == y)!.Symbol = symbol;
+  
+    public AddTileAt(symbol: PlayerSymbol, x: number, y: number): void {
+      const tile = this.TileAt(x, y);
+      tile.Symbol = symbol;
     }
-}
+  
+    public isWinningLine(positions: [number, number][]): boolean {
+      const symbols = positions.map(([x, y]) => this.TileAt(x, y).Symbol);
+      return (
+        symbols.every((s) => s !== PlayerSymbol.EMPTY) &&
+        symbols.every((s) => s === symbols[0])
+      );
+    }
+  
+    public getWinningSymbol(positions: [number, number][]): PlayerSymbol {
+      return this.TileAt(positions[0][0], positions[0][1]).Symbol;
+    }
+  }
+  
+  export class Game {
+    private _lastSymbol: PlayerSymbol = PlayerSymbol.EMPTY;
+    private _board: Board = new Board();
+  
+    public Play(symbol: PlayerSymbol, x: number, y: number): void {
+      const tile = this._board.TileAt(x, y);
+  
+      if (this.isFirstMove() && symbol !== FIRST_PLAYER) {
+        throw new Error(ERROR_FIRST_PLAYER);
+      }
+  
+      if (symbol === this._lastSymbol) {
+        throw new Error(ERROR_REPEAT_PLAYER);
+      }
+  
+      if (tile.Symbol !== EMPTY_TILE) {
+        throw new Error(ERROR_POSITION_TAKEN);
+      }
+  
+      this._lastSymbol = symbol;
+      this._board.AddTileAt(symbol, x, y);
+    }
+  
+    private isFirstMove(): boolean {
+      return this._lastSymbol === PlayerSymbol.EMPTY;
+    }
+  
+    public Winner(): PlayerSymbol {
+      // Check all rows
+      for (let i = 0; i < BOARD_SIZE; i++) {
+        const row = Array.from({ length: BOARD_SIZE }, (_, j) => [i, j] as [number, number]);
+        if (this._board.isWinningLine(row)) {
+          return this._board.getWinningSymbol(row);
+        }
+      }
+  
+      // Check all columns
+      for (let j = 0; j < BOARD_SIZE; j++) {
+        const col = Array.from({ length: BOARD_SIZE }, (_, i) => [i, j] as [number, number]);
+        if (this._board.isWinningLine(col)) {
+          return this._board.getWinningSymbol(col);
+        }
+      }
+  
+      // Check diagonals
+      const diag1 = Array.from({ length: BOARD_SIZE }, (_, i) => [i, i] as [number, number]);
+      const diag2 = Array.from({ length: BOARD_SIZE }, (_, i) => [i, BOARD_SIZE - 1 - i] as [number, number]);
+  
+      if (this._board.isWinningLine(diag1)) {
+        return this._board.getWinningSymbol(diag1);
+      }
+  
+      if (this._board.isWinningLine(diag2)) {
+        return this._board.getWinningSymbol(diag2);
+      }
+  
+      return PlayerSymbol.EMPTY;
+    }
+  }
+  
